@@ -1,0 +1,3 @@
+{
+  "dsn": "postgres://leadhelper:leadhelper@127.0.0.1:5433/leadhelper?sslmode=disable"
+}
