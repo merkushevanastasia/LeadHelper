@@ -45,5 +45,5 @@ func main() {
 		logger.Error("сервер остановлен с ошибкой", "error", err)
 		os.Exit(1)
 	}
-	logger.Info("авершение работы")
+	logger.Info("завершение работы")
 }
