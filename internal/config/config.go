@@ -164,12 +164,7 @@ func applyJSON(path string, target any) bool {
 	return true
 }
 
-// applyEnvOverrides переопределяет настройки из переменных окружения
-// (совместимость с прежним env-only конфигом): LEADHELPER_ADDR, LEADHELPER_DSN,
-// LEADHELPER_LOG_LEVEL, LEADHELPER_LOG_FILE, LEADHELPER_JWT_SECRET,
-// LEADHELPER_TOKEN_TTL, LEADHELPER_REMEMBER_TTL, JIRA_HOST, JIRA_EMAIL,
-// JIRA_API_TOKEN, JIRA_PROJECT_KEY, JIRA_RETRY_COUNT, JIRA_RETRY_DELAY_MS,
-// JIRA_TIMEOUT, JIRA_CONNECT_TIMEOUT.
+// applyEnvOverrides переопределяет настройки из переменных окружения.
 func applyEnvOverrides(cfg *Config) {
 	if v := os.Getenv("LEADHELPER_ADDR"); v != "" {
 		cfg.Server.Addr = v
