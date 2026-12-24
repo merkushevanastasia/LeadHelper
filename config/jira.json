@@ -1,0 +1,10 @@
+{
+  "host": "",
+  "email": "",
+  "api_token": "",
+  "project": "",
+  "retry_count": 3,
+  "retry_delay": "2s",
+  "timeout": "30s",
+  "connect_timeout": "10s"
+}

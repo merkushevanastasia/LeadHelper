@@ -1,0 +1,61 @@
+# LeadHelper: PostgreSQL + почасовое резервное копирование (pg_dump)
+# + мок Jira для проверки экспорта задач.
+#
+# Запуск:   docker compose up -d
+# DSN для приложения:
+#   export LEADHELPER_DSN='postgres://leadhelper:leadhelper@127.0.0.1:5433/leadhelper?sslmode=disable'
+#   ./leadhelper
+#
+# Дампы складываются в том dumps/ (папка проекта), хранится последних
+# 24 копии (одни сутки), остальные удаляются.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: leadhelper-postgres
+    environment:
+      POSTGRES_USER: leadhelper
+      POSTGRES_PASSWORD: leadhelper
+      POSTGRES_DB: leadhelper
+    ports:
+      # Хост-порт 5433, чтобы не конфликтовать с локальным postgres на 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./dumps:/dumps
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadhelper -d leadhelper"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Почасовой дамп базы: pg_dump каждый час, хранение последних 24 дампов.
+  pg-backup:
+    image: postgres:16-alpine
+    container_name: leadhelper-pg-backup
+    environment:
+      PGHOST: postgres
+      PGUSER: leadhelper
+      PGPASSWORD: leadhelper
+      PGDATABASE: leadhelper
+    volumes:
+      - ./dumps:/dumps
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Цикл: дамп каждую секунду*3600 = раз в час; храним 24 свежих файла.
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        while true; do
+          ts=$$(date +%Y%m%d-%H%M%S)
+          pg_dump -Fc -f "/dumps/leadhelper-$$ts.dump"
+          echo "$$(date) dumped /dumps/leadhelper-$$ts.dump"
+          ls -1t /dumps/*.dump 2>/dev/null | tail -n +25 | xargs -r rm -f
+          sleep 3600
+        done
+    restart: unless-stopped
+volumes:
+  pgdata:

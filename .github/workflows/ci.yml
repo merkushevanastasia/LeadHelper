@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l $(find . -name '*.go' -not -path './.tools/*'))
+          if [ -n "$unformatted" ]; then
+            echo "Files not formatted by gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: leadhelper
+          POSTGRES_PASSWORD: leadhelper
+          POSTGRES_DB: leadhelper
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leadhelper"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      LEADHELPER_DSN: postgres://leadhelper:leadhelper@localhost:5432/leadhelper?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build -buildvcs=false -o leadhelper ./cmd/server
+
+      - name: Tests with coverage
+        run: go test ./... -count=1 -coverprofile=coverage.out
+
+      - name: Coverage gate (>=60%)
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}' | tr -d '%')
+          echo "Total coverage: ${total}%"
+          awk -v c="$total" 'BEGIN { if (c+0 < 60) { printf "Coverage %.1f%% is below 60%%\n", c; exit 1 } }'
